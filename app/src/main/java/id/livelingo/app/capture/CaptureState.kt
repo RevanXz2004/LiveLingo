@@ -13,6 +13,7 @@ data class CaptureUi(
     val samples: Long = 0,
     val segments: Int = 0,
     val dropped: Int = 0,
+    val subtitle: String = "",
     val log: List<String> = emptyList()
 )
 

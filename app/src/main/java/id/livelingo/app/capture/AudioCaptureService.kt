@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import id.livelingo.app.audio.Resampler
 import id.livelingo.app.audio.Segmenter
 import id.livelingo.app.audio.Wav
+import id.livelingo.app.ai.NineRouter
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.io.File
 import android.os.SystemClock
 import id.livelingo.app.audio.Block
@@ -28,6 +31,8 @@ class AudioCaptureService : Service() {
     private var record: AudioRecord? = null
     private var reader: Thread? = null
     private var processor: Thread? = null
+    private var translator: ThreadPoolExecutor? = null
+    private var router: NineRouter? = null
     private val queue = PcmQueue() // maks ~2 s
     @Volatile private var running = false
     private var startedAt = 0L
@@ -96,6 +101,14 @@ class AudioCaptureService : Service() {
         CaptureState.ui.update { it.copy(running = true, status = "Menangkap", samples = 0) }
         CaptureState.log("Mulai: ${Build.MODEL}, API ${Build.VERSION.SDK_INT}, rate ${rec.sampleRate}, minBuf $min")
         CaptureState.ui.update { it.copy(segments = 0, dropped = 0) }
+        val prefs = getSharedPreferences("ai", MODE_PRIVATE)
+        if (prefs.getBoolean("on", false)) {
+            router = NineRouter(prefs.getString("key", "")!!.trim(),
+                prefs.getString("model", null) ?: DEFAULT_MODEL)
+            // 1 thread, maks 3 segmen menunggu, yang paling lama dibuang
+            translator = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
+                java.util.concurrent.ArrayBlockingQueue(3), ThreadPoolExecutor.DiscardOldestPolicy())
+        }
         processor = thread(name = "pcm-processor") { processLoop() }
         reader = thread(name = "pcm-reader") { readLoop(rec) }
     }
@@ -157,6 +170,7 @@ class AudioCaptureService : Service() {
             runCatching { Wav.write(File(cacheDir, "last.wav"), pcm) }
                 .onFailure { CaptureState.log("Gagal simpan WAV: ${it.message}") }
             CaptureState.ui.update { it.copy(segments = count) }
+            translate(count, Wav.bytes(pcm))
             CaptureState.log("segmen #$count t=${SystemClock.elapsedRealtime() - startedAt}ms " +
                 "sampel=${pcm.size} (${"%.2f".format(pcm.size / 16000.0)} s) " +
                 "lag=${SystemClock.elapsedRealtime() - lastReadAt}ms antrean=${queue.size}")
@@ -173,12 +187,30 @@ class AudioCaptureService : Service() {
             "vadLain=${segmenter.otherFrames} antreanMaks=${queue.highWater} dibuang=${queue.dropped}")
     }
 
+    private fun translate(n: Int, wav: ByteArray) {
+        val api = router ?: return
+        translator?.execute {
+            runCatching {
+                val t0 = SystemClock.elapsedRealtime()
+                val source = api.transcribe(wav)
+                val t1 = SystemClock.elapsedRealtime()
+                CaptureState.log("#$n stt ${t1 - t0}ms: $source")
+                if (source.isNotEmpty()) {
+                    val result = api.translate(source)
+                    CaptureState.log("#$n id ${SystemClock.elapsedRealtime() - t1}ms: $result")
+                    CaptureState.ui.update { it.copy(subtitle = result) }
+                }
+            }.onFailure { CaptureState.log("#$n AI gagal: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+    }
+
     override fun onDestroy() {
         running = false
         val rec = record
         val mp = projection
         val r = reader
         val p = processor
+        val ai = translator
         record = null; projection = null
         CaptureState.ui.update { it.copy(stopping = true, status = "Menghentikan") }
         mp?.unregisterCallback(callback)
@@ -188,6 +220,7 @@ class AudioCaptureService : Service() {
             runCatching { rec?.stop() } // membangunkan read()
             r?.join()
             p?.join()
+            ai?.shutdown() // selesaikan yang sudah antre
             rec?.release()
             mp?.stop()
             CaptureState.log("cleanup ${SystemClock.elapsedRealtime() - begin}ms, " +
@@ -212,6 +245,7 @@ class AudioCaptureService : Service() {
     }
 
     companion object {
+        const val DEFAULT_MODEL = "gemini/gemini-3.5-flash-lite"
         private const val ACTION_STOP = "stop"
         private const val EXTRA_CODE = "code"
         private const val EXTRA_DATA = "data"

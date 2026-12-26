@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import id.livelingo.app.capture.AudioCaptureService
 import id.livelingo.app.capture.CaptureState
@@ -59,6 +60,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences("ai", MODE_PRIVATE)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
@@ -67,7 +69,7 @@ class MainActivity : ComponentActivity() {
                         Modifier.safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("LiveLingo · Phase 1", style = MaterialTheme.typography.headlineSmall)
+                        Text("LiveLingo · Phase 2", style = MaterialTheme.typography.headlineSmall)
                         Text(s.status)
                         Text("%.1f dBFS · peak %d · %d sampel".format(s.dbfs, s.peak, s.samples))
                         Text("Segmen: ${s.segments} · blok dibuang: ${s.dropped}")
@@ -75,6 +77,25 @@ class MainActivity : ComponentActivity() {
                             progress = { ((s.dbfs + 90) / 90).toFloat().coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth()
                         )
+                        var on by remember { mutableStateOf(prefs.getBoolean("on", false)) }
+                        var key by remember { mutableStateOf(prefs.getString("key", "")!!) }
+                        var model by remember {
+                            mutableStateOf(prefs.getString("model", null) ?: AudioCaptureService.DEFAULT_MODEL)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Switch(checked = on, enabled = !s.running, onCheckedChange = {
+                                on = it; prefs.edit().putBoolean("on", it).apply()
+                            })
+                            Text("Terjemahkan lewat 9router")
+                        }
+                        OutlinedTextField(key, { key = it; prefs.edit().putString("key", it).apply() },
+                            label = { Text("Key 9router") }, singleLine = true, enabled = !s.running,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(model, { model = it; prefs.edit().putString("model", it).apply() },
+                            label = { Text("Model") }, singleLine = true, enabled = !s.running,
+                            modifier = Modifier.fillMaxWidth())
+                        Text(s.subtitle, style = MaterialTheme.typography.titleLarge)
                         Button(enabled = !s.stopping, onClick = {
                             if (s.running) stopService(Intent(this@MainActivity, AudioCaptureService::class.java))
                             else begin()
