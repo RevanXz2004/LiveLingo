@@ -50,6 +50,8 @@ class SegmenterTest {
     @Test fun silence() = assertTrue(run(ShortArray(48000)).isEmpty())
     @Test fun oneBurst() = assertEquals(listOf(53 * 480),
         run(ShortArray(33 * 480), sine(500.0, 30 * 480, 16000), ShortArray(30 * 480)))
+    @Test fun cutsAtQuietestPoint() = assertEquals(listOf(171 * 480, 100 * 480),
+        run(sine(500.0, 170 * 480, 16000), sine(500.0, 480, 16000, 100), sine(500.0, 100 * 480, 16000)))
     @Test fun maxLength() {
         val sizes = run(sine(500.0, 13 * 16000, 16000))
         assertEquals(3, sizes.size)
