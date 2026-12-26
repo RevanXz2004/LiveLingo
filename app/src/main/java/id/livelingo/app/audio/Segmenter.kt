@@ -3,7 +3,7 @@ package id.livelingo.app.audio
 import id.livelingo.app.capture.AudioMeter
 
 /** VAD berbasis energi + pemotong segmen. Frame 30 ms pada 16 kHz. */
-class Segmenter(private val onSegment: (ShortArray) -> Unit) {
+class Segmenter(private val maxFrames: Int = 200, private val onSegment: (ShortArray) -> Unit) {
     private class Frame(val index: Long, val pcm: ShortArray, val db: Double, val speech: Boolean)
 
     private val buffer = ShortArray(480)
@@ -41,13 +41,14 @@ class Segmenter(private val onSegment: (ShortArray) -> Unit) {
         }
         current.add(frame)
         if (speech) quiet = 0 else quiet++
-        if (quiet >= 17) flush("jeda") // jeda ~0,5 s
-        else if (current.size >= 200) split() // maks 6 s
+        // Setelah 2,5 s cukup jeda 0,36 s; sebelumnya 0,5 s
+        if (quiet >= (if (current.size >= 83) 12 else 17)) flush("jeda")
+        else if (current.size >= maxFrames) split()
     }
 
-    /** Potong di frame paling pelan dalam 1,5 s terakhir; sisanya masuk segmen berikut. */
+    /** Potong di frame paling pelan dalam 1 s terakhir; sisanya masuk segmen berikut. */
     private fun split() {
-        var cut = current.size - 50
+        var cut = current.size - 34
         for (i in cut until current.size) if (current[i].db <= current[cut].db) cut = i
         val head = current.subList(0, cut + 1)
         emit(head, "maks")

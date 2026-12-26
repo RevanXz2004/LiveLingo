@@ -61,6 +61,8 @@ class SegmenterTest {
         s.feed(ShortArray(30 * 480))
         assertEquals(Triple(33 * 480L, 63 * 480L, "jeda"), got)
     }
+    @Test fun shortPauseAfterSoftLimit() = assertEquals(listOf(112 * 480),
+        run(sine(500.0, 100 * 480, 16000), ShortArray(30 * 480)))
     @Test fun maxLength() {
         val sizes = run(sine(500.0, 13 * 16000, 16000))
         assertEquals(3, sizes.size)

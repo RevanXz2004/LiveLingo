@@ -440,3 +440,5 @@ Shutdown race diperbaiki (PcmQueue, cleanup di luar main thread), unit test dan 
 0.5 teruji: STT + terjemahan jalan di ASUS_AI2201. 0.6: subtitle mengambang, filter <noise>, konteks 2 kalimat (belum diuji).
 
 0.7: CSV latensi, log 2000 baris, buang tugas tercatat, Stop membatalkan terjemahan (belum di-build/diuji).
+
+0.8: worker STT/MT terpisah, batas segmen 4/5/6 s, jeda pendek setelah 2,5 s (belum di-build/diuji).

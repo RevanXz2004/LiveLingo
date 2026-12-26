@@ -91,6 +91,15 @@ class MainActivity : ComponentActivity() {
                             })
                             Text("Terjemahkan lewat 9router")
                         }
+                        var maxSec by remember { mutableStateOf(prefs.getInt("maxSec", 5)) }
+                        Text("Batas potongan")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (v in listOf(4, 5, 6)) {
+                                val pick = { maxSec = v; prefs.edit().putInt("maxSec", v).apply() }
+                                if (v == maxSec) Button(pick, enabled = !s.running) { Text("$v s") }
+                                else OutlinedButton(pick, enabled = !s.running) { Text("$v s") }
+                            }
+                        }
                         OutlinedButton(onClick = {
                             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                 Uri.parse("package:$packageName")))

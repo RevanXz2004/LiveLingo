@@ -167,7 +167,9 @@ class AudioCaptureService : Service() {
         var produced = 0L
         var lastReadAt = 0L
         var segmenter: Segmenter? = null
-        segmenter = Segmenter { pcm ->
+        val maxSec = getSharedPreferences("ai", MODE_PRIVATE).getInt("maxSec", 5)
+        CaptureState.log("batas segmen $maxSec s")
+        segmenter = Segmenter(maxSec * 100 / 3) { pcm ->
             count++
             runCatching { Wav.write(File(cacheDir, "last.wav"), pcm) }
                 .onFailure { CaptureState.log("Gagal simpan WAV: ${it.message}") }
@@ -177,6 +179,7 @@ class AudioCaptureService : Service() {
             val row = Row(Metrics.session, count, segmenter!!.reason, pcm.size / 16L,
                 at(segmenter!!.speechStart), at(segmenter!!.speechEnd),
                 SystemClock.elapsedRealtime() - startedAt)
+            row.maxSec = maxSec
             val t = translator
             if (t != null) t.submit(row, Wav.bytes(pcm))
             else Metrics.add(row.apply { status = "tanpa_mt" })
