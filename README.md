@@ -429,3 +429,6 @@ Gunakan Android Studio **Image Asset Studio** untuk menghasilkan launcher icon, 
 
 ## Status terbaru (26-12-2026)
 Phase 0: audio TikTok LIVE tertangkap di ASUS_AI2201 (API 33); uji cabut izin belum dilakukan. Phase 1 (resampling 16 kHz, antrean bounded, VAD energi, segmen maks 6 s): kode ditulis, belum diuji.
+
+## Audit Phase 1 (26-12-2026)
+Shutdown race diperbaiki (PcmQueue, cleanup di luar main thread), unit test dan instrumentasi ditambahkan. Build, test, dan uji perangkat versi 0.3 belum dijalankan. VAD belum diubah. Jangan mulai Phase 2 sebelum kriteria Phase 1 lulus.

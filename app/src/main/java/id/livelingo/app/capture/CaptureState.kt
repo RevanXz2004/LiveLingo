@@ -6,10 +6,13 @@ import kotlinx.coroutines.flow.update
 
 data class CaptureUi(
     val running: Boolean = false,
+    val stopping: Boolean = false,
     val status: String = "Siap",
     val dbfs: Double = -120.0,
     val peak: Int = 0,
     val samples: Long = 0,
+    val segments: Int = 0,
+    val dropped: Int = 0,
     val log: List<String> = emptyList()
 )
 
