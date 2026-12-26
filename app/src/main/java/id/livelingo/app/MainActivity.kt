@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.media.MediaPlayer
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -88,6 +90,10 @@ class MainActivity : ComponentActivity() {
                             })
                             Text("Terjemahkan lewat 9router")
                         }
+                        OutlinedButton(onClick = {
+                            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:$packageName")))
+                        }) { Text("Izin subtitle mengambang") }
                         OutlinedTextField(key, { key = it; prefs.edit().putString("key", it).apply() },
                             label = { Text("Key 9router") }, singleLine = true, enabled = !s.running,
                             visualTransformation = PasswordVisualTransformation(),

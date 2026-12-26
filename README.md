@@ -436,3 +436,5 @@ Shutdown race diperbaiki (PcmQueue, cleanup di luar main thread), unit test dan 
 0.4: segmen 6 s dipotong di frame paling pelan dalam 1,5 s terakhir (belum diuji).
 
 0.5 (Phase 2 awal): STT + terjemahan per segmen lewat 9router di 127.0.0.1:20128. Belum di-build atau diuji.
+
+0.5 teruji: STT + terjemahan jalan di ASUS_AI2201. 0.6: subtitle mengambang, filter <noise>, konteks 2 kalimat (belum diuji).

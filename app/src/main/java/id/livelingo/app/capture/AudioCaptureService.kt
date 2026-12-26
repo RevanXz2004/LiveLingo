@@ -33,6 +33,7 @@ class AudioCaptureService : Service() {
     private var processor: Thread? = null
     private var translator: ThreadPoolExecutor? = null
     private var router: NineRouter? = null
+    private var overlay: SubtitleOverlay? = null
     private val queue = PcmQueue() // maks ~2 s
     @Volatile private var running = false
     private var startedAt = 0L
@@ -105,6 +106,7 @@ class AudioCaptureService : Service() {
         if (prefs.getBoolean("on", false)) {
             router = NineRouter(prefs.getString("key", "")!!.trim(),
                 prefs.getString("model", null) ?: DEFAULT_MODEL)
+            overlay = SubtitleOverlay(this)
             // 1 thread, maks 3 segmen menunggu, yang paling lama dibuang
             translator = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
                 java.util.concurrent.ArrayBlockingQueue(3), ThreadPoolExecutor.DiscardOldestPolicy())
@@ -189,16 +191,18 @@ class AudioCaptureService : Service() {
 
     private fun translate(n: Int, wav: ByteArray) {
         val api = router ?: return
+        val output = overlay
         translator?.execute {
             runCatching {
                 val t0 = SystemClock.elapsedRealtime()
-                val source = api.transcribe(wav)
+                val source = api.transcribe(wav).replace(Regex("<[^>]*>"), "").trim()
                 val t1 = SystemClock.elapsedRealtime()
                 CaptureState.log("#$n stt ${t1 - t0}ms: $source")
                 if (source.isNotEmpty()) {
                     val result = api.translate(source)
                     CaptureState.log("#$n id ${SystemClock.elapsedRealtime() - t1}ms: $result")
                     CaptureState.ui.update { it.copy(subtitle = result) }
+                    if (result.isNotEmpty()) output?.show(result)
                 }
             }.onFailure { CaptureState.log("#$n AI gagal: ${it.javaClass.simpleName}: ${it.message}") }
         }
@@ -211,6 +215,8 @@ class AudioCaptureService : Service() {
         val r = reader
         val p = processor
         val ai = translator
+        overlay?.remove()
+        overlay = null
         record = null; projection = null
         CaptureState.ui.update { it.copy(stopping = true, status = "Menghentikan") }
         mp?.unregisterCallback(callback)
