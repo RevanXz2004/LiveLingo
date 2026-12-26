@@ -4,7 +4,7 @@ import id.livelingo.app.capture.AudioMeter
 
 /** VAD berbasis energi + pemotong segmen. Frame 30 ms pada 16 kHz. */
 class Segmenter(private val onSegment: (ShortArray) -> Unit) {
-    private class Frame(val pcm: ShortArray, val db: Double, val speech: Boolean)
+    private class Frame(val index: Long, val pcm: ShortArray, val db: Double, val speech: Boolean)
 
     private val buffer = ShortArray(480)
     private var fill = 0
@@ -15,6 +15,10 @@ class Segmenter(private val onSegment: (ShortArray) -> Unit) {
     private var carried = false // current berisi sisa potongan paksa
     var speechFrames = 0L; private set
     var otherFrames = 0L; private set
+    // Info segmen terakhir; posisi dalam sampel 16 kHz sejak awal sesi
+    var speechStart = 0L; private set
+    var speechEnd = 0L; private set
+    var reason = ""; private set
 
     fun feed(samples: ShortArray) {
         for (s in samples) {
@@ -28,7 +32,7 @@ class Segmenter(private val onSegment: (ShortArray) -> Unit) {
         floor = if (db < floor) maxOf(db, -70.0) else floor + 0.02
         val speech = db > floor + 10 && db > -50
         if (speech) speechFrames++ else otherFrames++
-        val frame = Frame(pcm, db, speech)
+        val frame = Frame(speechFrames + otherFrames - 1, pcm, db, speech)
         if (current.isEmpty()) {
             preroll.addLast(frame)
             if (preroll.size > 7) preroll.removeFirst()
@@ -37,7 +41,7 @@ class Segmenter(private val onSegment: (ShortArray) -> Unit) {
         }
         current.add(frame)
         if (speech) quiet = 0 else quiet++
-        if (quiet >= 17) flush() // jeda ~0,5 s
+        if (quiet >= 17) flush("jeda") // jeda ~0,5 s
         else if (current.size >= 200) split() // maks 6 s
     }
 
@@ -46,20 +50,23 @@ class Segmenter(private val onSegment: (ShortArray) -> Unit) {
         var cut = current.size - 50
         for (i in cut until current.size) if (current[i].db <= current[cut].db) cut = i
         val head = current.subList(0, cut + 1)
-        emit(head)
+        emit(head, "maks")
         head.clear()
         carried = current.isNotEmpty()
     }
 
-    private fun emit(frames: List<Frame>) {
+    private fun emit(frames: List<Frame>, why: String) {
+        reason = why
+        speechStart = (frames.firstOrNull { it.speech } ?: frames.first()).index * 480
+        speechEnd = ((frames.lastOrNull { it.speech } ?: frames.last()).index + 1) * 480
         val out = ShortArray(frames.size * 480)
         frames.forEachIndexed { i, f -> f.pcm.copyInto(out, i * 480) }
         onSegment(out)
     }
 
-    fun flush() {
+    fun flush(why: String = "akhir") {
         val voiced = current.count { it.speech }
-        if (voiced >= 10 || (carried && voiced > 0)) emit(current)
+        if (voiced >= 10 || (carried && voiced > 0)) emit(current, why)
         current.clear(); quiet = 0; carried = false
     }
 }

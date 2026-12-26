@@ -52,6 +52,15 @@ class SegmenterTest {
         run(ShortArray(33 * 480), sine(500.0, 30 * 480, 16000), ShortArray(30 * 480)))
     @Test fun cutsAtQuietestPoint() = assertEquals(listOf(171 * 480, 100 * 480),
         run(sine(500.0, 170 * 480, 16000), sine(500.0, 480, 16000, 100), sine(500.0, 100 * 480, 16000)))
+    @Test fun speechBounds() {
+        lateinit var s: Segmenter
+        var got = Triple(0L, 0L, "")
+        s = Segmenter { got = Triple(s.speechStart, s.speechEnd, s.reason) }
+        s.feed(ShortArray(33 * 480))
+        s.feed(sine(500.0, 30 * 480, 16000))
+        s.feed(ShortArray(30 * 480))
+        assertEquals(Triple(33 * 480L, 63 * 480L, "jeda"), got)
+    }
     @Test fun maxLength() {
         val sizes = run(sine(500.0, 13 * 16000, 16000))
         assertEquals(3, sizes.size)

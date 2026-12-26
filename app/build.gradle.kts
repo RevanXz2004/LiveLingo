@@ -10,8 +10,8 @@ android {
         applicationId = "id.livelingo.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6-phase2"
+        versionCode = 7
+        versionName = "0.7-ukur"
     }
     buildFeatures { compose = true }
     compileOptions {

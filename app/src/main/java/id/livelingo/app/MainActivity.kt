@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import id.livelingo.app.capture.AudioCaptureService
 import id.livelingo.app.capture.CaptureState
+import id.livelingo.app.capture.Metrics
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -113,6 +114,10 @@ class MainActivity : ComponentActivity() {
                             getSystemService(ClipboardManager::class.java)
                                 .setPrimaryClip(ClipData.newPlainText("log", s.log.joinToString("\n")))
                         }) { Text("Salin log") }
+                        OutlinedButton(onClick = {
+                            getSystemService(ClipboardManager::class.java)
+                                .setPrimaryClip(ClipData.newPlainText("csv", Metrics.export()))
+                        }) { Text("Salin CSV latensi") }
                         Text(s.log.takeLast(20).joinToString("\n"), style = MaterialTheme.typography.bodySmall)
                     }
                 }

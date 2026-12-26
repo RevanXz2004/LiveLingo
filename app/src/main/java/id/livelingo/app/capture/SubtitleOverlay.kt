@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.ViewTreeObserver
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -52,9 +54,20 @@ class SubtitleOverlay(context: Context) {
         } else CaptureState.log("Izin tampil di atas aplikasi belum diberikan")
     }
 
-    fun show(text: String) {
+    /** onDrawn: elapsedRealtime saat frame akan digambar, atau null bila tidak tampil. */
+    fun show(text: String, onDrawn: (Long?) -> Unit) {
         main.post {
-            val v = view ?: return@post
+            val v = view ?: return@post onDrawn(null)
+            var done = false
+            fun report(at: Long?) { if (!done) { done = true; onDrawn(at) } }
+            v.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    v.viewTreeObserver.removeOnPreDrawListener(this)
+                    report(SystemClock.elapsedRealtime())
+                    return true
+                }
+            })
+            main.postDelayed({ report(null) }, 2_000)
             v.text = text
             v.visibility = View.VISIBLE
             main.removeCallbacks(hide)

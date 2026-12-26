@@ -5,8 +5,7 @@ import id.livelingo.app.audio.Resampler
 import id.livelingo.app.audio.Segmenter
 import id.livelingo.app.audio.Wav
 import id.livelingo.app.ai.NineRouter
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
+import id.livelingo.app.ai.TranslateQueue
 import java.io.File
 import android.os.SystemClock
 import id.livelingo.app.audio.Block
@@ -31,8 +30,7 @@ class AudioCaptureService : Service() {
     private var record: AudioRecord? = null
     private var reader: Thread? = null
     private var processor: Thread? = null
-    private var translator: ThreadPoolExecutor? = null
-    private var router: NineRouter? = null
+    private var translator: TranslateQueue? = null
     private var overlay: SubtitleOverlay? = null
     private val queue = PcmQueue() // maks ~2 s
     @Volatile private var running = false
@@ -102,14 +100,15 @@ class AudioCaptureService : Service() {
         CaptureState.ui.update { it.copy(running = true, status = "Menangkap", samples = 0) }
         CaptureState.log("Mulai: ${Build.MODEL}, API ${Build.VERSION.SDK_INT}, rate ${rec.sampleRate}, minBuf $min")
         CaptureState.ui.update { it.copy(segments = 0, dropped = 0) }
+        Metrics.session++
+        CaptureState.ui.update { it.copy(subtitle = "") }
         val prefs = getSharedPreferences("ai", MODE_PRIVATE)
         if (prefs.getBoolean("on", false)) {
-            router = NineRouter(prefs.getString("key", "")!!.trim(),
+            val api = NineRouter(prefs.getString("key", "")!!.trim(),
                 prefs.getString("model", null) ?: DEFAULT_MODEL)
-            overlay = SubtitleOverlay(this)
-            // 1 thread, maks 3 segmen menunggu, yang paling lama dibuang
-            translator = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
-                java.util.concurrent.ArrayBlockingQueue(3), ThreadPoolExecutor.DiscardOldestPolicy())
+            val view = SubtitleOverlay(this)
+            overlay = view
+            translator = TranslateQueue(api, view, startedAt)
         }
         processor = thread(name = "pcm-processor") { processLoop() }
         reader = thread(name = "pcm-reader") { readLoop(rec) }
@@ -167,12 +166,20 @@ class AudioCaptureService : Service() {
         var count = 0
         var produced = 0L
         var lastReadAt = 0L
-        val segmenter = Segmenter { pcm ->
+        var segmenter: Segmenter? = null
+        segmenter = Segmenter { pcm ->
             count++
             runCatching { Wav.write(File(cacheDir, "last.wav"), pcm) }
                 .onFailure { CaptureState.log("Gagal simpan WAV: ${it.message}") }
             CaptureState.ui.update { it.copy(segments = count) }
-            translate(count, Wav.bytes(pcm))
+            // Perkiraan jam dinding untuk posisi sampel tertentu
+            fun at(sample: Long) = lastReadAt - (produced - sample) / 16 - startedAt
+            val row = Row(Metrics.session, count, segmenter!!.reason, pcm.size / 16L,
+                at(segmenter!!.speechStart), at(segmenter!!.speechEnd),
+                SystemClock.elapsedRealtime() - startedAt)
+            val t = translator
+            if (t != null) t.submit(row, Wav.bytes(pcm))
+            else Metrics.add(row.apply { status = "tanpa_mt" })
             CaptureState.log("segmen #$count t=${SystemClock.elapsedRealtime() - startedAt}ms " +
                 "sampel=${pcm.size} (${"%.2f".format(pcm.size / 16000.0)} s) " +
                 "lag=${SystemClock.elapsedRealtime() - lastReadAt}ms antrean=${queue.size}")
@@ -182,30 +189,11 @@ class AudioCaptureService : Service() {
             lastReadAt = block.readAtMs
             val out = resampler.process(block.pcm)
             produced += out.size
-            segmenter.feed(out)
+            segmenter!!.feed(out)
         }
-        segmenter.flush()
-        CaptureState.log("pipeline: sampel16k=$produced segmen=$count vadSuara=${segmenter.speechFrames} " +
-            "vadLain=${segmenter.otherFrames} antreanMaks=${queue.highWater} dibuang=${queue.dropped}")
-    }
-
-    private fun translate(n: Int, wav: ByteArray) {
-        val api = router ?: return
-        val output = overlay
-        translator?.execute {
-            runCatching {
-                val t0 = SystemClock.elapsedRealtime()
-                val source = api.transcribe(wav).replace(Regex("<[^>]*>"), "").trim()
-                val t1 = SystemClock.elapsedRealtime()
-                CaptureState.log("#$n stt ${t1 - t0}ms: $source")
-                if (source.isNotEmpty()) {
-                    val result = api.translate(source)
-                    CaptureState.log("#$n id ${SystemClock.elapsedRealtime() - t1}ms: $result")
-                    CaptureState.ui.update { it.copy(subtitle = result) }
-                    if (result.isNotEmpty()) output?.show(result)
-                }
-            }.onFailure { CaptureState.log("#$n AI gagal: ${it.javaClass.simpleName}: ${it.message}") }
-        }
+        segmenter!!.flush()
+        CaptureState.log("pipeline: sampel16k=$produced segmen=$count vadSuara=${segmenter!!.speechFrames} " +
+            "vadLain=${segmenter!!.otherFrames} antreanMaks=${queue.highWater} dibuang=${queue.dropped}")
     }
 
     override fun onDestroy() {
@@ -215,6 +203,7 @@ class AudioCaptureService : Service() {
         val r = reader
         val p = processor
         val ai = translator
+        ai?.cancel()
         overlay?.remove()
         overlay = null
         record = null; projection = null
@@ -226,7 +215,6 @@ class AudioCaptureService : Service() {
             runCatching { rec?.stop() } // membangunkan read()
             r?.join()
             p?.join()
-            ai?.shutdown() // selesaikan yang sudah antre
             rec?.release()
             mp?.stop()
             CaptureState.log("cleanup ${SystemClock.elapsedRealtime() - begin}ms, " +

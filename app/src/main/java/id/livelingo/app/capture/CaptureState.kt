@@ -22,6 +22,6 @@ object CaptureState {
 
     fun log(msg: String) {
         Log.i(CaptureConfig.TAG, msg)
-        ui.update { it.copy(log = (it.log + msg).takeLast(200)) }
+        ui.update { it.copy(log = (it.log + msg).takeLast(2000)) }
     }
 }
