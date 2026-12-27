@@ -4,7 +4,7 @@ import android.annotation.SuppressLint
 import id.livelingo.app.audio.Resampler
 import id.livelingo.app.audio.Segmenter
 import id.livelingo.app.audio.Wav
-import id.livelingo.app.ai.NineRouter
+import id.livelingo.app.ai.GeminiClient
 import id.livelingo.app.ai.TranslateQueue
 import java.io.File
 import android.os.SystemClock
@@ -104,8 +104,8 @@ class AudioCaptureService : Service() {
         CaptureState.ui.update { it.copy(subtitle = "") }
         val prefs = getSharedPreferences("ai", MODE_PRIVATE)
         if (prefs.getBoolean("on", false)) {
-            val api = NineRouter(prefs.getString("key", "")!!.trim(),
-                prefs.getString("model", null) ?: DEFAULT_MODEL)
+            val api = GeminiClient(prefs.getString("gkey", "")!!.trim(),
+                prefs.getString("gmodel", null) ?: DEFAULT_MODEL)
             val view = SubtitleOverlay(this)
             overlay = view
             translator = TranslateQueue(api, view, startedAt)
@@ -242,7 +242,7 @@ class AudioCaptureService : Service() {
     }
 
     companion object {
-        const val DEFAULT_MODEL = "gemini/gemini-3.5-flash-lite"
+        const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
         private const val ACTION_STOP = "stop"
         private const val EXTRA_CODE = "code"
         private const val EXTRA_DATA = "data"

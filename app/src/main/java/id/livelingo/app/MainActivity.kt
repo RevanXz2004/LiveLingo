@@ -81,15 +81,15 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth()
                         )
                         var on by remember { mutableStateOf(prefs.getBoolean("on", false)) }
-                        var key by remember { mutableStateOf(prefs.getString("key", "")!!) }
+                        var key by remember { mutableStateOf(prefs.getString("gkey", "")!!) }
                         var model by remember {
-                            mutableStateOf(prefs.getString("model", null) ?: AudioCaptureService.DEFAULT_MODEL)
+                            mutableStateOf(prefs.getString("gmodel", null) ?: AudioCaptureService.DEFAULT_MODEL)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Switch(checked = on, enabled = !s.running, onCheckedChange = {
                                 on = it; prefs.edit().putBoolean("on", it).apply()
                             })
-                            Text("Terjemahkan lewat 9router")
+                            Text("Terjemahkan lewat Gemini")
                         }
                         var maxSec by remember { mutableStateOf(prefs.getInt("maxSec", 5)) }
                         Text("Batas potongan")
@@ -104,11 +104,11 @@ class MainActivity : ComponentActivity() {
                             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                 Uri.parse("package:$packageName")))
                         }) { Text("Izin subtitle mengambang") }
-                        OutlinedTextField(key, { key = it; prefs.edit().putString("key", it).apply() },
-                            label = { Text("Key 9router") }, singleLine = true, enabled = !s.running,
+                        OutlinedTextField(key, { key = it; prefs.edit().putString("gkey", it).apply() },
+                            label = { Text("API key Gemini (AI Studio)") }, singleLine = true, enabled = !s.running,
                             visualTransformation = PasswordVisualTransformation(),
                             modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(model, { model = it; prefs.edit().putString("model", it).apply() },
+                        OutlinedTextField(model, { model = it; prefs.edit().putString("gmodel", it).apply() },
                             label = { Text("Model") }, singleLine = true, enabled = !s.running,
                             modifier = Modifier.fillMaxWidth())
                         Text(s.subtitle, style = MaterialTheme.typography.titleLarge)

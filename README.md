@@ -442,3 +442,5 @@ Shutdown race diperbaiki (PcmQueue, cleanup di luar main thread), unit test dan 
 0.7: CSV latensi, log 2000 baris, buang tugas tercatat, Stop membatalkan terjemahan (belum di-build/diuji).
 
 0.8: worker STT/MT terpisah, batas segmen 4/5/6 s, jeda pendek setelah 2,5 s (belum di-build/diuji).
+
+0.9: 9router diganti Gemini Interactions API langsung (1 request per segmen). Key diisi pengguna di aplikasi. Belum di-build/diuji.
